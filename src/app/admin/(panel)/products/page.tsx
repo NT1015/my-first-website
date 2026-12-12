@@ -5,10 +5,12 @@ import { Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { AdminHeader, Badge, ResultNotice, Table, adminBtn } from "@/components/admin/ui";
 import { toggleProductAction } from "@/lib/actions/admin";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Məhsullar" };
 
 export default async function ProductsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("products");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const cat = typeof sp.category === "string" ? Number(sp.category) : 0;

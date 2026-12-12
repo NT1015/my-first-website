@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth/session";
+import { canUpload } from "@/lib/auth/permissions";
 import { saveUpload, sniffMime, uploadLimits } from "@/lib/storage";
 
 export async function POST(req: Request) {
   const admin = await getCurrentAdmin();
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canUpload(admin.role)) return NextResponse.json({ error: "İcazəniz yoxdur." }, { status: 403 });
 
   // Same-origin check against CSRF (cookies are SameSite=Lax, this adds a second layer).
   const origin = req.headers.get("origin");

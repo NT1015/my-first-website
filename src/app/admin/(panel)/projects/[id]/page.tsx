@@ -8,10 +8,12 @@ import { ImageListInput } from "@/components/admin/media-inputs";
 import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { AdminHeader, adminBtn } from "@/components/admin/ui";
 import { deleteProjectAction, saveProjectAction } from "@/lib/actions/admin";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Layihə" };
 
 export default async function ProjectEdit({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("projects");
   const { id } = await params;
   const isNew = id === "new";
   const db = await getDb();

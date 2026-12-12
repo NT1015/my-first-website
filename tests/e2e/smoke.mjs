@@ -215,6 +215,68 @@ if (!password) {
     await page.waitForURL(/reset=1/);
   });
 
+  const editorEmail = `editor-${stamp}@example.com`;
+  const editorPassword = `Editor-${stamp}`;
+  await step("owner creates an editor user", async () => {
+    await page.goto(`${BASE}/admin/users/new`);
+    await page.fill("#f-name", "E2E Editor");
+    await page.fill("#f-email", editorEmail);
+    await page.selectOption("#f-role", "editor");
+    await page.fill("#f-password", editorPassword);
+    await page.click("main form button[type=submit]");
+    await page.waitForFunction(() => location.pathname === "/admin/users" && location.search.includes("saved=1"));
+    assert.ok((await page.locator("main").innerText()).includes(editorEmail));
+  });
+
+  await step("editor sees content but not settings, translations or users", async () => {
+    const ectx = await browser.newContext();
+    const ep = await ectx.newPage();
+    ep.on("pageerror", (e) => pageErrors.push(e.message));
+    await ep.goto(`${BASE}/admin/login`);
+    await ep.fill("#email", editorEmail);
+    await ep.fill("#password", editorPassword);
+    await ep.click("button[type=submit]");
+    await ep.waitForURL(/\/admin$/, { waitUntil: "commit" });
+    const nav = await ep.locator("aside nav").innerText();
+    assert.ok(nav.includes("Məhsullar") && nav.includes("Qiymət sorğuları"));
+    assert.ok(!nav.includes("Şirkət və əlaqə") && !nav.includes("İstifadəçilər") && !nav.includes("tərcümələri"));
+    for (const path of ["/admin/settings", "/admin/users", "/admin/translations"]) {
+      await ep.goto(`${BASE}${path}`);
+      assert.match(ep.url(), /\/admin\?denied=1$/, path);
+    }
+    await ep.goto(`${BASE}/admin/products`);
+    assert.ok((await ep.locator("main").innerText()).includes(`E2E-${stamp}`));
+    const r = await ep.request.post(`${BASE}/api/admin/upload`, {
+      headers: { origin: BASE },
+      multipart: { kind: "image", file: { name: "p.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") } },
+    });
+    assert.equal(r.status(), 200);
+    await ectx.close();
+  });
+
+  await step("owner deactivates the editor, who can no longer sign in", async () => {
+    await page.goto(`${BASE}/admin/users`);
+    await page.locator("main table a", { hasText: "E2E Editor" }).first().click();
+    await page.waitForFunction(() => /\/admin\/users\/\d+$/.test(location.pathname));
+    await page.uncheck('input[name="active"]');
+    await page.click('main form button[type=submit]:has-text("Yadda saxla")');
+    await page.waitForFunction(() => location.pathname === "/admin/users" && location.search.includes("saved=1"));
+    const ectx = await browser.newContext();
+    const ep = await ectx.newPage();
+    await ep.goto(`${BASE}/admin/login`);
+    await ep.fill("#email", editorEmail);
+    await ep.fill("#password", editorPassword);
+    await ep.click("button[type=submit]");
+    await ep.locator('[role="alert"]').waitFor();
+    assert.ok(ep.url().includes("/admin/login"));
+    await ectx.close();
+    await page.goto(`${BASE}/admin/users`);
+    await page.locator("main table a", { hasText: "E2E Editor" }).first().click();
+    await page.waitForFunction(() => /\/admin\/users\/\d+$/.test(location.pathname));
+    await page.click('main header button:has-text("Sil"), main button:text-is("Sil")');
+    await page.waitForFunction(() => location.search.includes("deleted=1"));
+  });
+
   await step("logout", async () => {
     await page.goto(`${BASE}/admin`);
     await page.click("text=Çıxış");

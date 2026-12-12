@@ -4,10 +4,12 @@ import { Checkbox, FormSection, LocalizedField, TextField } from "@/components/a
 import { AdminHeader } from "@/components/admin/ui";
 import { saveSettingsAction } from "@/lib/actions/admin";
 import { getSiteSettings } from "@/lib/queries";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Şirkət və əlaqə" };
 
 export default async function SettingsPage() {
+  await requireAccess("settings");
   const s = await getSiteSettings();
   return (
     <>

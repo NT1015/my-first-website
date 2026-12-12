@@ -7,6 +7,7 @@ import { AdminHeader, Notice, adminBtn } from "@/components/admin/ui";
 import { baseDictionaries } from "@/i18n/dictionaries";
 import { flattenDictionary } from "@/i18n/flatten";
 import { resetTranslationsAction, saveTranslationsAction } from "@/lib/actions/admin";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "İnterfeys tərcümələri" };
 
@@ -29,6 +30,7 @@ const SECTION_LABELS: Record<string, string> = {
 };
 
 export default async function TranslationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("translations");
   const sp = await searchParams;
   const sections = Object.keys(baseDictionaries.az);
   const section = typeof sp.section === "string" && sections.includes(sp.section) ? sp.section : "home";

@@ -4,10 +4,12 @@ import { asc, desc } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { AdminHeader, Badge, ResultNotice, adminBtn } from "@/components/admin/ui";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Ana səhifə bannerləri" };
 
 export default async function BannersAdmin({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("banners");
   const sp = await searchParams;
   const db = await getDb();
   const rows = await db.select().from(schema.banners).orderBy(asc(schema.banners.sortOrder), desc(schema.banners.id));

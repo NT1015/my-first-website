@@ -5,12 +5,14 @@ import { Download } from "lucide-react";
 import { getDb, schema } from "@/db";
 import type { QuoteStatus } from "@/db/schema";
 import { AdminHeader, Badge, QUOTE_STATUS_LABELS, ResultNotice, Table, adminBtn, formatDate } from "@/components/admin/ui";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Qiymət sorğuları" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function QuotesPage({ searchParams }: Props) {
+  await requireAccess("quotes");
   const sp = await searchParams;
   const status = typeof sp.status === "string" && sp.status in QUOTE_STATUS_LABELS ? (sp.status as QuoteStatus) : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";

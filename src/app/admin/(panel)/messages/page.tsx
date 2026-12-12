@@ -4,10 +4,12 @@ import { getDb, schema } from "@/db";
 import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { AdminHeader, Badge, MESSAGE_STATUS_LABELS, ResultNotice, adminBtn, formatDate } from "@/components/admin/ui";
 import { deleteMessageAction, setMessageStatusAction } from "@/lib/actions/admin";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Mesajlar" };
 
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("messages");
   const sp = await searchParams;
   const db = await getDb();
   const rows = await db.select().from(schema.contactMessages).orderBy(desc(schema.contactMessages.createdAt)).limit(300);

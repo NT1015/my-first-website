@@ -9,13 +9,16 @@ import { getDb, schema } from "@/db";
 import type { Localized, MessageStatus, QuoteStatus, SpecRow } from "@/db/schema";
 import { baseDictionaries } from "@/i18n/dictionaries";
 import { flattenDictionary } from "@/i18n/flatten";
-import { createSession, destroySession, requireAdmin } from "@/lib/auth/session";
+import { allowedAdmin, createSession, destroySession, requireAdmin } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { SITE_SETTINGS_KEY, siteSettingsSchema } from "@/lib/site-settings";
 import { SLUG_RE, slugify } from "@/lib/slug";
+import { isAdminRole } from "@/lib/auth/permissions";
 import { bool, int, json, localized, localizedLines, num, optStr, safeUrl, str, type AdminFormState } from "@/lib/admin/form-data";
 
 const { products, categories, brands, projects, banners, quoteRequests, contactMessages, settings, translations, adminUsers } = schema;
+
+const NO_ACCESS: AdminFormState = { error: "Bu əməliyyat üçün icazəniz yoxdur." };
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -60,7 +63,7 @@ export async function loginAction(_prev: AdminFormState, fd: FormData): Promise<
   // Compare against a dummy hash when the user is unknown to keep timing similar.
   const hash = user?.passwordHash ?? (await dummyHash());
   const ok = await bcrypt.compare(password, hash);
-  if (!user || !ok) return { error: "E-mail və ya şifrə yanlışdır." };
+  if (!user || !ok || !user.active) return { error: "E-mail və ya şifrə yanlışdır." };
 
   await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, user.id));
   await createSession(user);
@@ -111,7 +114,7 @@ export async function updateProfileAction(_prev: AdminFormState, fd: FormData): 
 /* ------------------------------------------------------------------ products */
 
 export async function saveProductAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("products"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const errors: Record<string, string> = {};
 
@@ -187,7 +190,7 @@ export async function saveProductAction(_prev: AdminFormState, fd: FormData): Pr
 }
 
 export async function deleteProductAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("products"))) redirect("/admin?denied=1");
   const id = int(fd, "id", 0);
   if (id) {
     const db = await getDb();
@@ -198,7 +201,7 @@ export async function deleteProductAction(fd: FormData) {
 }
 
 export async function toggleProductAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("products"))) redirect("/admin?denied=1");
   const id = int(fd, "id", 0);
   const field = str(fd, "field");
   if (!id || (field !== "active" && field !== "featured")) return;
@@ -211,7 +214,7 @@ export async function toggleProductAction(fd: FormData) {
 /* ------------------------------------------------------------------ categories */
 
 export async function saveCategoryAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("categories"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const name = localized(fd, "name", 200);
   const slug = cleanSlug(str(fd, "slug", 120), name.en || name.az);
@@ -240,7 +243,7 @@ export async function saveCategoryAction(_prev: AdminFormState, fd: FormData): P
 }
 
 export async function deleteCategoryAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("categories"))) redirect("/admin?denied=1");
   const id = int(fd, "id", 0);
   const db = await getDb();
   try {
@@ -256,7 +259,7 @@ export async function deleteCategoryAction(fd: FormData) {
 /* ------------------------------------------------------------------ brands */
 
 export async function saveBrandAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("brands"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const name = str(fd, "name", 120);
   const slug = cleanSlug(str(fd, "slug", 120), name);
@@ -286,7 +289,7 @@ export async function saveBrandAction(_prev: AdminFormState, fd: FormData): Prom
 }
 
 export async function deleteBrandAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("brands"))) redirect("/admin?denied=1");
   const id = int(fd, "id", 0);
   const db = await getDb();
   await db.delete(brands).where(eq(brands.id, id)); // products keep working, brand is set to null
@@ -297,7 +300,7 @@ export async function deleteBrandAction(fd: FormData) {
 /* ------------------------------------------------------------------ projects */
 
 export async function saveProjectAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("projects"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const title = localized(fd, "title", 300);
   const slug = cleanSlug(str(fd, "slug", 120), title.en || title.az);
@@ -334,7 +337,7 @@ export async function saveProjectAction(_prev: AdminFormState, fd: FormData): Pr
 }
 
 export async function deleteProjectAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("projects"))) redirect("/admin?denied=1");
   const db = await getDb();
   await db.delete(projects).where(eq(projects.id, int(fd, "id", 0)));
   refresh();
@@ -344,7 +347,7 @@ export async function deleteProjectAction(fd: FormData) {
 /* ------------------------------------------------------------------ banners */
 
 export async function saveBannerAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("banners"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const title = localized(fd, "title", 200);
   const image = safeUrl(str(fd, "image", 1000));
@@ -378,7 +381,7 @@ export async function saveBannerAction(_prev: AdminFormState, fd: FormData): Pro
 }
 
 export async function deleteBannerAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("banners"))) redirect("/admin?denied=1");
   const db = await getDb();
   await db.delete(banners).where(eq(banners.id, int(fd, "id", 0)));
   refresh();
@@ -390,7 +393,7 @@ export async function deleteBannerAction(fd: FormData) {
 const QUOTE_STATUSES: QuoteStatus[] = ["new", "in_progress", "quoted", "won", "closed"];
 
 export async function updateQuoteAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("quotes"))) return NO_ACCESS;
   const id = int(fd, "id", 0);
   const status = str(fd, "status") as QuoteStatus;
   if (!QUOTE_STATUSES.includes(status)) return { error: "Yanlış status." };
@@ -404,14 +407,14 @@ export async function updateQuoteAction(_prev: AdminFormState, fd: FormData): Pr
 }
 
 export async function deleteQuoteAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("quotes"))) redirect("/admin?denied=1");
   const db = await getDb();
   await db.delete(quoteRequests).where(eq(quoteRequests.id, int(fd, "id", 0)));
   redirect("/admin/quotes?deleted=1");
 }
 
 export async function setMessageStatusAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("messages"))) redirect("/admin?denied=1");
   const status = str(fd, "status") as MessageStatus;
   if (!["new", "read", "archived"].includes(status)) return;
   const db = await getDb();
@@ -420,7 +423,7 @@ export async function setMessageStatusAction(fd: FormData) {
 }
 
 export async function deleteMessageAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("messages"))) redirect("/admin?denied=1");
   const db = await getDb();
   await db.delete(contactMessages).where(eq(contactMessages.id, int(fd, "id", 0)));
   redirect("/admin/messages?deleted=1");
@@ -429,7 +432,7 @@ export async function deleteMessageAction(fd: FormData) {
 /* ------------------------------------------------------------------ settings */
 
 export async function saveSettingsAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("settings"))) return NO_ACCESS;
   const social = (k: string) => {
     const v = str(fd, `socials.${k}`, 300);
     return v && safeUrl(v)?.startsWith("https://") ? v : "";
@@ -471,7 +474,7 @@ export async function saveSettingsAction(_prev: AdminFormState, fd: FormData): P
 /* ------------------------------------------------------------------ interface translations */
 
 export async function saveTranslationsAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  if (!(await allowedAdmin("translations"))) return NO_ACCESS;
   const section = str(fd, "section", 60);
   const defaults = {
     az: flattenDictionary(baseDictionaries.az),
@@ -502,7 +505,7 @@ export async function saveTranslationsAction(_prev: AdminFormState, fd: FormData
 }
 
 export async function resetTranslationsAction(fd: FormData) {
-  await requireAdmin();
+  if (!(await allowedAdmin("translations"))) redirect("/admin?denied=1");
   const section = str(fd, "section", 60);
   const db = await getDb();
   await db.delete(translations).where(sql`${translations.key} like ${section + ".%"}`);
@@ -510,3 +513,73 @@ export async function resetTranslationsAction(fd: FormData) {
   redirect(`/admin/translations?section=${encodeURIComponent(section)}&reset=1`);
 }
 
+
+/* ------------------------------------------------------------------ users (owner only) */
+
+async function activeOwnerCount(excludeId: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(adminUsers)
+    .where(sql`${adminUsers.role} = 'owner' and ${adminUsers.active} = true and ${adminUsers.id} <> ${excludeId}`);
+  return row?.n ?? 0;
+}
+
+export async function saveUserAction(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const me = await allowedAdmin("users");
+  if (!me) return NO_ACCESS;
+  const id = int(fd, "id", 0);
+  const name = str(fd, "name", 120);
+  const email = str(fd, "email", 200).toLowerCase();
+  const role = str(fd, "role", 20);
+  const active = bool(fd, "active");
+  const password = str(fd, "password", 200);
+
+  const errors: Record<string, string> = {};
+  if (!name) errors.name = "Ad məcburidir.";
+  if (!z.string().email().safeParse(email).success) errors.email = "Düzgün e-mail daxil edin.";
+  if (!isAdminRole(role)) errors.role = "Rolu seçin.";
+  if (!id && password.length < 10) errors.password = "Şifrə ən azı 10 simvol olmalıdır.";
+  if (id && password && password.length < 10) errors.password = "Yeni şifrə ən azı 10 simvol olmalıdır.";
+  if (Object.keys(errors).length) return { error: "Formada səhvlər var.", fieldErrors: errors };
+
+  const db = await getDb();
+  try {
+    if (!id) {
+      const passwordHash = await bcrypt.hash(password, 12);
+      await db.insert(adminUsers).values({ name, email, role, active, passwordHash });
+    } else {
+      const [user] = await db.select().from(adminUsers).where(eq(adminUsers.id, id));
+      if (!user) return { error: "İstifadəçi tapılmadı." };
+      if (id === me.id && (role !== user.role || !active)) {
+        return { error: "Öz rolunuzu dəyişə və ya hesabınızı deaktiv edə bilməzsiniz." };
+      }
+      const losesOwner = user.role === "owner" && user.active && (role !== "owner" || !active);
+      if (losesOwner && (await activeOwnerCount(id)) === 0) {
+        return { error: "Ən azı bir aktiv əsas admin qalmalıdır." };
+      }
+      const changes: Partial<typeof adminUsers.$inferInsert> = { name, email, role, active };
+      // Role, status or password changes sign the user out everywhere.
+      if (role !== user.role || active !== user.active || password) changes.sessionVersion = user.sessionVersion + 1;
+      if (password) changes.passwordHash = await bcrypt.hash(password, 12);
+      await db.update(adminUsers).set(changes).where(eq(adminUsers.id, id));
+    }
+  } catch (err) {
+    if (isUniqueViolation(err)) return { error: "Bu e-mail artıq istifadə olunur.", fieldErrors: { email: "Bu e-mail artıq istifadə olunur." } };
+    throw err;
+  }
+  redirect("/admin/users?saved=1");
+}
+
+export async function deleteUserAction(fd: FormData) {
+  const me = await allowedAdmin("users");
+  if (!me) redirect("/admin?denied=1");
+  const id = int(fd, "id", 0);
+  if (!id || id === me.id) redirect("/admin/users?error=self");
+  const db = await getDb();
+  const [user] = await db.select().from(adminUsers).where(eq(adminUsers.id, id));
+  if (!user) redirect("/admin/users");
+  if (user.role === "owner" && user.active && (await activeOwnerCount(id)) === 0) redirect("/admin/users?error=last-owner");
+  await db.delete(adminUsers).where(eq(adminUsers.id, id));
+  redirect("/admin/users?deleted=1");
+}

@@ -34,6 +34,7 @@ export function TextField({
   type = "text",
   placeholder,
   step,
+  autoComplete,
 }: {
   label: string;
   name: string;
@@ -43,6 +44,7 @@ export function TextField({
   type?: string;
   placeholder?: string;
   step?: string;
+  autoComplete?: string;
 }) {
   const error = useFieldError(name);
   return (
@@ -52,6 +54,7 @@ export function TextField({
         name={name}
         type={type}
         step={step}
+        autoComplete={autoComplete}
         defaultValue={defaultValue ?? ""}
         placeholder={placeholder}
         aria-invalid={error ? true : undefined}

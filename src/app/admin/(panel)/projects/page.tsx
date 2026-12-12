@@ -4,10 +4,12 @@ import { asc } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { AdminHeader, Badge, ResultNotice, Table, adminBtn } from "@/components/admin/ui";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Layihələr" };
 
 export default async function ProjectsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("projects");
   const sp = await searchParams;
   const db = await getDb();
   const rows = await db.select().from(schema.projects).orderBy(asc(schema.projects.sortOrder), asc(schema.projects.id));
