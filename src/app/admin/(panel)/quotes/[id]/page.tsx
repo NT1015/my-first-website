@@ -10,10 +10,12 @@ import { AdminHeader, Badge, Panel, QUOTE_STATUS_LABELS, adminBtn, formatDate } 
 import { deleteQuoteAction, updateQuoteAction } from "@/lib/actions/admin";
 import { localeNames } from "@/i18n/config";
 import { isLocale } from "@/i18n/config";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Sorğu" };
 
 export default async function QuoteDetail({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("quotes");
   const { id } = await params;
   const db = await getDb();
   const [q] = await db.select().from(schema.quoteRequests).where(eq(schema.quoteRequests.id, Number(id) || 0));

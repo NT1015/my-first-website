@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { count, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { AdminHeader, Badge, Panel, QUOTE_STATUS_LABELS, formatDate } from "@/components/admin/ui";
+import { AdminHeader, Badge, Notice, Panel, QUOTE_STATUS_LABELS, formatDate } from "@/components/admin/ui";
 import { isLocalDatabase } from "@/db";
 import { getSiteSettings } from "@/lib/queries";
+import { requireAccess } from "@/lib/auth/session";
+import { can, type AdminSection } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "İdarə paneli" };
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const admin = await requireAccess("dashboard");
+  const sp = await searchParams;
   const db = await getDb();
   const [[products], [categories], [projects], [newQuotes], [allQuotes], [newMessages], latest, settings] = await Promise.all([
     db.select({ n: count() }).from(schema.products),
@@ -20,21 +24,24 @@ export default async function Dashboard() {
     db.select().from(schema.quoteRequests).orderBy(desc(schema.quoteRequests.createdAt)).limit(6),
     getSiteSettings(),
   ]);
-  const stats = [
-    { label: "Yeni qiymət sorğuları", value: newQuotes.n, href: "/admin/quotes?status=new", highlight: newQuotes.n > 0 },
-    { label: "Bütün sorğular", value: allQuotes.n, href: "/admin/quotes" },
-    { label: "Yeni mesajlar", value: newMessages.n, href: "/admin/messages", highlight: newMessages.n > 0 },
-    { label: "Məhsullar", value: products.n, href: "/admin/products" },
-    { label: "Kateqoriyalar", value: categories.n, href: "/admin/categories" },
-    { label: "Layihələr", value: projects.n, href: "/admin/projects" },
+  const allStats: { label: string; value: number; href: string; section: AdminSection; highlight?: boolean }[] = [
+    { label: "Yeni qiymət sorğuları", value: newQuotes.n, href: "/admin/quotes?status=new", section: "quotes", highlight: newQuotes.n > 0 },
+    { label: "Bütün sorğular", value: allQuotes.n, href: "/admin/quotes", section: "quotes" },
+    { label: "Yeni mesajlar", value: newMessages.n, href: "/admin/messages", section: "messages", highlight: newMessages.n > 0 },
+    { label: "Məhsullar", value: products.n, href: "/admin/products", section: "products" },
+    { label: "Kateqoriyalar", value: categories.n, href: "/admin/categories", section: "categories" },
+    { label: "Layihələr", value: projects.n, href: "/admin/projects", section: "projects" },
   ];
+  const canSettings = can(admin.role, "settings", "edit");
+  const stats = allStats.filter((s) => can(admin.role, s.section));
 
   return (
     <>
       <AdminHeader title="İdarə paneli" description="Saytın məzmunu və daxil olan sorğular üzrə ümumi baxış." />
-      {(settings.demoMode || isLocalDatabase) && (
+      {sp.denied && <Notice tone="error">Bu bölmə və ya əməliyyat üçün icazəniz yoxdur.</Notice>}
+      {((settings.demoMode && canSettings) || isLocalDatabase) && (
         <div className="mb-6 space-y-2">
-          {settings.demoMode && (
+          {settings.demoMode && canSettings && (
             <p className="border-l-2 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               Demo rejimi aktivdir: saytda “demo məzmun” bildirişi göstərilir. Real şirkət məlumatlarını{" "}
               <Link href="/admin/settings" className="underline">Şirkət və əlaqə</Link> bölməsində daxil edib bu rejimi söndürün, demo məhsul və layihələri real məlumatlarla əvəz edin.

@@ -4,10 +4,12 @@ import { asc, sql } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import { getDb, schema } from "@/db";
 import { AdminHeader, Badge, ResultNotice, Table, adminBtn } from "@/components/admin/ui";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Brendlər" };
 
 export default async function BrandsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAccess("brands");
   const sp = await searchParams;
   const db = await getDb();
   const b = schema.brands;

@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { QuoteStatus } from "@/db/schema";
 import { getCurrentAdmin } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 
 const STATUSES = ["new", "in_progress", "quoted", "won", "closed"];
 
@@ -13,7 +14,9 @@ function cell(v: unknown): string {
 }
 
 export async function GET(req: Request) {
-  if (!(await getCurrentAdmin())) return new Response("Unauthorized", { status: 401 });
+  const admin = await getCurrentAdmin();
+  if (!admin) return new Response("Unauthorized", { status: 401 });
+  if (!can(admin.role, "quotes")) return new Response("Forbidden", { status: 403 });
   const status = new URL(req.url).searchParams.get("status");
   const db = await getDb();
   const t = schema.quoteRequests;

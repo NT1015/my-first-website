@@ -8,10 +8,12 @@ import { SingleFileInput } from "@/components/admin/media-inputs";
 import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { AdminHeader, adminBtn } from "@/components/admin/ui";
 import { deleteBannerAction, saveBannerAction } from "@/lib/actions/admin";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Banner" };
 
 export default async function BannerEdit({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("banners");
   const { id } = await params;
   const isNew = id === "new";
   const db = await getDb();
