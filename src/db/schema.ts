@@ -174,6 +174,9 @@ export const adminUsers = pgTable(
     email: text("email").notNull(),
     name: text("name").notNull(),
     passwordHash: text("password_hash").notNull(),
+    /** See src/lib/auth/permissions.ts. Existing accounts become owners. */
+    role: text("role").notNull().default("owner"),
+    active: boolean("active").notNull().default(true),
     /** Incremented to invalidate existing sessions (e.g. after a password change). */
     sessionVersion: integer("session_version").notNull().default(1),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),

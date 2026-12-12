@@ -6,10 +6,12 @@ import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { AdminHeader, adminBtn } from "@/components/admin/ui";
 import { deleteProductAction } from "@/lib/actions/admin";
 import { ProductForm } from "../product-form";
+import { requireAccess } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Məhsulu redaktə et" };
 
 export default async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
+  await requireAccess("products");
   const { id } = await params;
   const db = await getDb();
   const [product] = await db.select().from(schema.products).where(eq(schema.products.id, Number(id) || 0));

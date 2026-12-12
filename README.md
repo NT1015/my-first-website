@@ -57,6 +57,19 @@ Sayt: http://localhost:3000 · Admin: http://localhost:3000/admin
 
 > `SUPABASE_SERVICE_ROLE_KEY` gizli açardır: yalnız serverdə istifadə olunur, heç vaxt `NEXT_PUBLIC_` prefiksi ilə və ya repozitoriyaya əlavə etməyin.
 
+## Admin istifadəçiləri və rollar
+
+Əsas admin **İstifadəçilər** bölməsində yeni giriş yarada bilər. Hər istifadəçinin öz e-mail və şifrəsi olur:
+
+| Rol | Nəyə icazə var |
+|---|---|
+| Əsas admin | Hər şey: şirkət ayarları, tərcümələr, istifadəçilər |
+| Redaktor | Məhsullar, kateqoriyalar, brendlər, layihələr, bannerlər, qiymət sorğuları, mesajlar |
+| Satış | Yalnız qiymət sorğuları və mesajlar |
+| Baxış | Hər şeyi görür (istifadəçilərdən başqa), heç nəyi dəyişə bilmir |
+
+Rol, status və ya şifrə dəyişəndə həmin istifadəçinin açıq sessiyaları bağlanır. Ən azı bir aktiv əsas admin həmişə qalır. Mövcud bazaya bu funksiya üçün `npm run db:migrate` lazımdır.
+
 ## Demo məzmunu real məlumatla əvəz etmək
 
 1. **Admin → Şirkət və əlaqə**: şirkət adı, loqo mətni, telefon, e-mail, ünvan, xəritə, sosial şəbəkələr. Hazır olduqda “Demo bildirişini göstər” seçimini söndürün.
