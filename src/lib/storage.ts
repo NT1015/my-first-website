@@ -15,10 +15,15 @@ function supabaseConfig() {
   return { url: url.replace(/\/$/, ""), key, bucket: process.env.SUPABASE_STORAGE_BUCKET || "media" };
 }
 
+/** New-style secret keys (sb_secret_...) go only in `apikey`; legacy service_role JWTs also as Bearer. */
+function authHeaders(key: string): Record<string, string> {
+  return key.startsWith("sb_secret_") ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
+}
+
 async function ensureBucket(cfg: NonNullable<ReturnType<typeof supabaseConfig>>) {
   const res = await fetch(`${cfg.url}/storage/v1/bucket`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${cfg.key}`, apikey: cfg.key, "Content-Type": "application/json" },
+    headers: { ...authHeaders(cfg.key), "Content-Type": "application/json" },
     body: JSON.stringify({ id: cfg.bucket, name: cfg.bucket, public: true }),
   });
   // 200 = created, 400/409 = already exists
@@ -36,7 +41,7 @@ export async function saveUpload(data: Uint8Array, mime: UploadMime, folder: "im
     const put = () =>
       fetch(`${cfg.url}/storage/v1/object/${cfg.bucket}/${name}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${cfg.key}`, apikey: cfg.key, "Content-Type": mime, "Cache-Control": "31536000" },
+        headers: { ...authHeaders(cfg.key), "Content-Type": mime, "Cache-Control": "31536000" },
         body: Buffer.from(data),
       });
     let res = await put();
